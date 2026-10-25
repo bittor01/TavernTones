@@ -25,6 +25,86 @@ class UrlDownloader {
         this.log = logCallback || console.log;
         // Track active download processes so they can be canceled if requested
         this.activeDownloads = new Map();
+        // Initialize SoundCloud client ID authorization
+        this.initSoundCloud();
+        // Load YouTube cookies for ytdl if cookies.json is present
+        this.loadYtdlAgent();
+    }
+
+    /**
+     * Loads YouTube cookies from cookies.json or youtube_cookies.json in musicFolder or current directory if available.
+     * Allows ytdl to bypass YouTube's 'Sign in to confirm you're not a bot' protection on age-restricted or official music videos.
+     */
+    loadYtdlAgent() {
+        const possiblePaths = [];
+        if (this.musicFolder) {
+            possiblePaths.push(path.join(this.musicFolder, 'cookies.json'));
+            possiblePaths.push(path.join(this.musicFolder, 'youtube_cookies.json'));
+        }
+        possiblePaths.push(path.join(process.cwd(), 'cookies.json'));
+        possiblePaths.push(path.join(process.cwd(), 'youtube_cookies.json'));
+
+        for (const cookiePath of possiblePaths) {
+            try {
+                if (fs.existsSync(cookiePath)) {
+                    const content = fs.readFileSync(cookiePath, 'utf8');
+                    const parsed = JSON.parse(content);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        this.ytdlAgent = ytdl.createAgent(parsed);
+                        this.log(`[UrlDownloader] Loaded YouTube cookies from ${cookiePath}`);
+                        return;
+                    }
+                }
+            } catch (e) {
+                this.log(`[UrlDownloader] Error loading cookies from ${cookiePath}: ${e.message}`);
+            }
+        }
+        this.ytdlAgent = null;
+    }
+
+    /**
+     * Initializes or refreshes the free SoundCloud Client ID for play-dl metadata and stream requests.
+     */
+    async initSoundCloud() {
+        try {
+            const clientID = await play.getFreeClientID();
+            if (clientID) {
+                await play.setToken({ soundcloud: { client_id: clientID } });
+                this.log('[UrlDownloader] SoundCloud client authorization initialized.');
+            }
+        } catch (err) {
+            this.log(`[UrlDownloader] SoundCloud authorization warning: ${err.message}`);
+        }
+    }
+
+    /**
+     * Checks whether a local yt-dlp executable is present.
+     * @returns {boolean}
+     */
+    hasYtDlp() {
+        return !!this.getYtDlpPath();
+    }
+
+    /**
+     * Resolves the executable path for yt-dlp binary if available.
+     * @returns {string|null} Absolute path to yt-dlp executable or null if not found.
+     */
+    getYtDlpPath() {
+        const isWin = process.platform === 'win32';
+        const exeName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
+
+        const possibleDirs = [];
+        if (this.ffmpegBinFolder) possibleDirs.push(this.ffmpegBinFolder);
+        if (process.env.APPDATA) possibleDirs.push(path.join(process.env.APPDATA, 'taverntones', 'bin'));
+        possibleDirs.push(path.join(process.cwd(), 'bin'));
+        possibleDirs.push('/tmp');
+
+        for (const dir of possibleDirs) {
+            const fullPath = path.join(dir, exeName);
+            if (fs.existsSync(fullPath)) return fullPath;
+        }
+
+        return null;
     }
 
     /**
@@ -146,11 +226,42 @@ class UrlDownloader {
         this.validateUrl(urlStr);
         const urlLower = urlStr.toLowerCase();
 
+        // 0. yt-dlp metadata extraction if yt-dlp binary is installed
+        const ytDlpPath = this.getYtDlpPath();
+        if (ytDlpPath) {
+            try {
+                const details = await new Promise((resolve, reject) => {
+                    const child = spawn(ytDlpPath, ['-j', '--no-playlist', urlStr]);
+                    let stdout = '';
+                    child.stdout.on('data', d => stdout += d.toString());
+                    child.on('close', code => {
+                        if (code === 0 && stdout) {
+                            try {
+                                const parsed = JSON.parse(stdout);
+                                resolve({
+                                    title: parsed.title || parsed.fulltitle,
+                                    author: parsed.uploader || parsed.channel || parsed.artist || 'Web Media',
+                                    source: parsed.extractor_key || 'yt-dlp'
+                                });
+                            } catch(e) { reject(e); }
+                        } else {
+                            reject(new Error(`yt-dlp exited with code ${code}`));
+                        }
+                    });
+                    child.on('error', reject);
+                });
+                if (details && details.title) return details;
+            } catch (e) {
+                this.log(`[UrlDownloader] yt-dlp metadata extraction note: ${e.message}`);
+            }
+        }
+
         // 1. YouTube metadata extraction via @distube/ytdl-core or play-dl
         if (urlLower.includes('youtube.com') || urlLower.includes('youtu.be')) {
             try {
                 if (ytdl.validateURL(urlStr)) {
-                    const info = await ytdl.getBasicInfo(urlStr);
+                    const ytdlOpts = this.ytdlAgent ? { agent: this.ytdlAgent } : {};
+                    const info = await ytdl.getBasicInfo(urlStr, ytdlOpts);
                     if (info && info.videoDetails && info.videoDetails.title) {
                         return {
                             title: info.videoDetails.title,
@@ -180,6 +291,7 @@ class UrlDownloader {
         // 2. SoundCloud metadata extraction via play-dl
         if (urlLower.includes('soundcloud.com')) {
             try {
+                await this.initSoundCloud();
                 const scInfo = await play.soundcloud(urlStr);
                 if (scInfo && scInfo.name) {
                     return {
@@ -277,15 +389,140 @@ class UrlDownloader {
                 }
             };
 
+            // Use yt-dlp binary if available for highest compatibility
+            const ytDlpPath = this.getYtDlpPath();
+            if (ytDlpPath) {
+                try {
+                    reportProgress(10, 'Downloading media via yt-dlp...');
+                    const args = [
+                        '-x',
+                        '--audio-format', 'mp3',
+                        '--audio-quality', '0',
+                        '-o', finalFilePath,
+                        '--no-playlist',
+                        url
+                    ];
+                    if (ffmpegPath && ffmpegPath !== 'ffmpeg' && fs.existsSync(ffmpegPath)) {
+                        args.push('--ffmpeg-location', ffmpegPath);
+                    }
+
+                    ffmpegProcess = spawn(ytDlpPath, args);
+                    if (downloadId) this.activeDownloads.set(downloadId, { ffmpegProcess });
+
+                    ffmpegProcess.stdout.on('data', (data) => {
+                        const msg = data.toString();
+                        const match = msg.match(/\[download\]\s+(\d+\.?\d*)%/);
+                        if (match) {
+                            const pct = Math.min(99, Math.round(parseFloat(match[1])));
+                            reportProgress(pct, `Downloading audio: ${pct}%`);
+                        }
+                    });
+
+                    ffmpegProcess.on('close', (code) => {
+                        cleanup();
+                        if (code === 0 && fs.existsSync(finalFilePath)) {
+                            reportProgress(100, 'Download complete!');
+                            resolve({ success: true, filePath: finalFilePath, fileName: sanitizedFileName });
+                        } else {
+                            if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+                            reject(new Error(`yt-dlp processing failed with exit code ${code}`));
+                        }
+                    });
+
+                    ffmpegProcess.on('error', (err) => {
+                        cleanup();
+                        if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+                        reject(err);
+                    });
+
+                    return;
+                } catch (e) {
+                    this.log(`[UrlDownloader] yt-dlp download setup note: ${e.message}`);
+                }
+            }
+
+            // Setup SoundCloud streaming if applicable
+            if (urlLower.includes('soundcloud.com')) {
+                (async () => {
+                    try {
+                        reportProgress(10, 'Connecting to SoundCloud audio stream...');
+                        await this.initSoundCloud();
+                        const scStream = await play.stream(url);
+                        inputStream = scStream.stream;
+
+                        let scErrorOccurred = false;
+                        let scErrorMessage = '';
+
+                        inputStream.on('error', (err) => {
+                            this.log(`[UrlDownloader] SoundCloud stream error: ${err.message}`);
+                            scErrorOccurred = true;
+                            scErrorMessage = err.message;
+                            if (ffmpegProcess) {
+                                ffmpegProcess.kill('SIGKILL');
+                            }
+                        });
+
+                        const ffmpegArgs = [
+                            '-y',
+                            '-i', 'pipe:0',
+                            '-vn',
+                            '-ar', '44100',
+                            '-ac', '2',
+                            '-b:a', '192k',
+                            '-f', 'mp3',
+                            finalFilePath
+                        ];
+
+                        ffmpegProcess = spawn(ffmpegPath, ffmpegArgs);
+                        if (downloadId) this.activeDownloads.set(downloadId, { ffmpegProcess, inputStream });
+
+                        inputStream.pipe(ffmpegProcess.stdin);
+
+                        ffmpegProcess.on('close', (code) => {
+                            cleanup();
+                            if (code === 0 && fs.existsSync(finalFilePath) && !scErrorOccurred) {
+                                reportProgress(100, 'Download complete!');
+                                resolve({ success: true, filePath: finalFilePath, fileName: sanitizedFileName });
+                            } else {
+                                if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+                                if (scErrorOccurred) {
+                                    reject(new Error(`SoundCloud stream failed: ${scErrorMessage || 'Audio stream error'}`));
+                                } else {
+                                    reject(new Error(`FFmpeg processing failed with exit code ${code}`));
+                                }
+                            }
+                        });
+
+                        ffmpegProcess.on('error', (err) => {
+                            cleanup();
+                            if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+                            reject(err);
+                        });
+
+                        return;
+                    } catch (err) {
+                        this.log(`[UrlDownloader] SoundCloud stream setup error: ${err.message}`);
+                        cleanup();
+                        if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+                        reject(err);
+                    }
+                })();
+                return;
+            }
+
             // Setup YouTube streaming if applicable
             if (urlLower.includes('youtube.com') || urlLower.includes('youtu.be')) {
                 try {
                     reportProgress(10, 'Connecting to YouTube audio stream...');
-                    // Use @distube/ytdl-core for audio streaming
-                    inputStream = ytdl(url, {
+                    // Use @distube/ytdl-core for audio streaming with cookies agent if present
+                    const ytdlOpts = {
                         filter: 'audioonly',
-                        quality: 'highestaudio'
-                    });
+                        quality: 'highest'
+                    };
+                    if (this.ytdlAgent) {
+                        ytdlOpts.agent = this.ytdlAgent;
+                    }
+                    inputStream = ytdl(url, ytdlOpts);
 
                     inputStream.on('progress', (chunkLength, downloaded, total) => {
                         if (total) {
@@ -294,8 +531,16 @@ class UrlDownloader {
                         }
                     });
 
+                    let ytdlErrorOccurred = false;
+                    let ytdlErrorMessage = '';
+
                     inputStream.on('error', (err) => {
                         this.log(`[UrlDownloader] ytdl stream error: ${err.message}`);
+                        ytdlErrorOccurred = true;
+                        ytdlErrorMessage = err.message;
+                        if (ffmpegProcess) {
+                            ffmpegProcess.kill('SIGKILL');
+                        }
                     });
 
                     // Pipe ytdl output into FFmpeg for encoding to MP3
@@ -321,13 +566,17 @@ class UrlDownloader {
 
                     ffmpegProcess.on('close', (code) => {
                         cleanup();
-                        if (code === 0 && fs.existsSync(finalFilePath)) {
+                        if (code === 0 && fs.existsSync(finalFilePath) && !ytdlErrorOccurred) {
                             reportProgress(100, 'Download complete!');
                             resolve({ success: true, filePath: finalFilePath, fileName: sanitizedFileName });
                         } else {
                             // If failed, clean up partial download
                             if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
-                            reject(new Error(`FFmpeg processing failed with exit code ${code}`));
+                            if (ytdlErrorOccurred) {
+                                reject(new Error(`YouTube stream failed: ${ytdlErrorMessage || 'Audio stream error'}`));
+                            } else {
+                                reject(new Error(`FFmpeg processing failed with exit code ${code}`));
+                            }
                         }
                     });
 
