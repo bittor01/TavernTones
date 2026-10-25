@@ -58,14 +58,27 @@ async function getStore() {
                 // Whether to automatically save/load the music stack on restart
                 musicAutosave: { type: 'boolean', default: false },
                 // Whether to show the media control embed in Discord
-                showMediaControl: { type: 'boolean', default: true }
+                showMediaControl: { type: 'boolean', default: true },
+                // Master music playback volume (0.0 to 1.0)
+                playbackVolume: { type: 'number', default: 1.0 },
+                // Whether crossfading between music tracks is enabled
+                crossfadeEnabled: { type: 'boolean', default: false },
+                // Duration of crossfading in seconds (0.1 to 60.0, step 0.1)
+                crossfadeDuration: { type: 'number', default: 2.0 },
+                // Whether soundboard music ducking is enabled
+                duckingEnabled: { type: 'boolean', default: true },
+                // Music volume multiplier during soundboard ducking (0.0 to 1.0)
+                duckingVolume: { type: 'number', default: 0.3 },
+                // Duration of ducking fade in/out in seconds
+                duckingFadeDuration: { type: 'number', default: 0.2 }
             },
             // Default value for the 'discord' object itself
             default: {}
         }
     };
 
-    // Instantiate the store with the schema and a basic encryption key for obfuscation
+    // Instantiate the store with the schema and the legacy encryption key
+    // so existing user configuration files on disk deserialize without JSON parse errors
     store = new Store({
         schema,
         encryptionKey: 'a-bad-secret-key-for-taverntones'
