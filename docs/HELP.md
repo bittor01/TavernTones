@@ -2,6 +2,7 @@
 
 ## 🎵 Music Player
 - **Playlist Management**: Add files with ➕ or entire folders with 📁.
+- **Supported formats**: MP3, WAV, OGG, and M4A.
 - **Controls**: Standard Play, Pause, Prev, and Next buttons.
 - **Loop Modes**: Cycle through No Loop, Loop All, and Loop Single.
 - **Shuffle**: Randomize your current playlist.

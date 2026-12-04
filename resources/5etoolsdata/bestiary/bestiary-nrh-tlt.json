@@ -1,10 +1,11 @@
 {
-	"_meta": {
-		"otherSources": {
-			"monster": {
-				"NRH-TCMC": "NRH-TLT"
-			}
-		}
-	},
-	"monster": []
+  "_meta": {
+    "otherSources": {
+      "monster": {
+        "NRH-TCMC": "NRH-TLT",
+        "MM": "NRH-TLT"
+      }
+    }
+  },
+  "monster": []
 }
