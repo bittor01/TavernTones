@@ -157,7 +157,9 @@
   {
     "text": "Attacker gains Arcane Shield!🛡️||DM Note:||||Each round attacker gains +1d4 to temporary hitpoint rolls, then gains 1d4 temporary hitpoints. Loses cohesion with matter, -1 Str and Dex per round||",
     "unique": true,
-    "used": []
+    "used": [
+      "718689667075145779"
+    ]
   },
   {
     "text": "Attacker gains Entropic Feedback!⏲️||DM Note:||||Can TPK! Attacker is set to initiative 1, and their initiative doubles each round. Under initiative 5, they can only take one action per round. At initiative 10, and then at 100 and every multiple of 10 thereafter, they take an extra action per round||",
@@ -749,7 +751,9 @@
   {
     "text": "Two spectral rolling pins appear follow around the attacker. They affect the attacker per the Geas spell, attacking them once per day if they act counter to a single request of yours up to [[3d6+6]] words long!🤜🤛",
     "unique": true,
-    "used": []
+    "used": [
+      "718689667075145779"
+    ]
   },
   {
     "text": "A burst of black pepper causes the attacker to sneeze uncontrollably for 1 round, forcing them to drop any held weapons!🤧",
@@ -848,7 +852,9 @@
   {
     "text": "The attacker has two reflections appear nearby and behave like them!🪞 ||(until each reflection succeeds on a DC [[2d6+8]] Wis Save, they must target the attacker and then make a Wis Save after the attack. If they succeed however...)||",
     "unique": true,
-    "used": []
+    "used": [
+      "718689667075145779"
+    ]
   },
   {
     "text": "Attacker must succeed a DC [[2d6+8]] Cha Save or now hold the belief that you are irresistibly delicious!🍖",

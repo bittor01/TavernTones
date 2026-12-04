@@ -1275,7 +1275,7 @@ class BackendAudioPlayer extends EventEmitter {
                         await getAllFilesAsync(fullPath, results);
                     } else {
                         const ext = path.extname(fullPath).toLowerCase();
-                        if (['.mp3', '.wav', '.ogg', '.lnk'].includes(ext)) {
+                        if (['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(ext)) {
                             results.push(fullPath);
                         }
                     }

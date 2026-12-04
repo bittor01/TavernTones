@@ -379,7 +379,8 @@ async function apploader() {
                 const mimeTypes = {
                     '.mp3': 'audio/mpeg',
                     '.wav': 'audio/wav',
-                    '.ogg': 'audio/ogg'
+                    '.ogg': 'audio/ogg',
+                    '.m4a': 'audio/mp4'
                 };
                 const contentType = mimeTypes[ext] || 'audio/mpeg';
 
@@ -1785,7 +1786,7 @@ async function ipcloader() {
     const getAudioFilesRecursive = async (paths) => {
         let results = [];
         // List of supported file extensions
-        const extensions = ['.mp3', '.wav', '.ogg', '.lnk'];
+        const extensions = ['.mp3', '.wav', '.ogg', '.m4a', '.lnk'];
         for (const p of paths) {
             try {
                 const stats = await fs.promises.stat(p);
@@ -1824,7 +1825,7 @@ async function ipcloader() {
             defaultPath: discordConfig.defaultMusicPath,
             properties,
             filters: [
-                { name: 'Audio Files', extensions: ['mp3', 'wav', 'ogg'] }
+                { name: 'Audio Files', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }
             ]
         });
 
@@ -1852,7 +1853,7 @@ async function ipcloader() {
             defaultPath: discordConfig.defaultMusicPath,
             properties,
             filters: [
-                { name: 'Audio Files', extensions: ['mp3', 'wav', 'ogg'] }
+                { name: 'Audio Files', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }
             ]
         });
 
@@ -3454,7 +3455,7 @@ function scanMusicLibrary() {
     const worker = new Worker(path.join(__dirname, 'MusicScannerWorker.js'), {
         workerData: {
             musicFolder: discordConfig.defaultMusicPath,
-            extensions: ['.mp3', '.wav', '.ogg', '.lnk']
+            extensions: ['.mp3', '.wav', '.ogg', '.m4a', '.lnk']
         }
     });
 

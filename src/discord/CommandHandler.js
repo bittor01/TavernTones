@@ -62,7 +62,7 @@ class CommandHandler {
         if (!fs.existsSync(folderPath)) return [];
         // Read the directory contents and filter for supported extensions
         return fs.readdirSync(folderPath)
-            .filter(f => ['.mp3', '.wav', '.ogg', '.lnk'].includes(path.extname(f).toLowerCase()))
+            .filter(f => ['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(path.extname(f).toLowerCase()))
             // Map simple filenames back to full absolute paths
             .map(f => path.join(folderPath, f));
     }
@@ -84,7 +84,7 @@ class CommandHandler {
                 this.getAllAudioFiles(fullPath, results);
             } else {
                 const ext = path.extname(fullPath).toLowerCase();
-                if (['.mp3', '.wav', '.ogg', '.lnk'].includes(ext)) {
+                if (['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(ext)) {
                     results.push(fullPath);
                 }
             }
@@ -489,7 +489,7 @@ class CommandHandler {
                 if (stat && stat.isDirectory()) getAllFiles(file, results);
                 else {
                     const ext = path.extname(file).toLowerCase();
-                    if (['.mp3', '.wav', '.ogg', '.lnk'].includes(ext)) results.push(file);
+                    if (['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(ext)) results.push(file);
                 }
             });
             return results;
@@ -503,7 +503,7 @@ class CommandHandler {
         const exactFolder = subDirs.find(d => d.toLowerCase() === term1.toLowerCase());
         if (exactFolder) {
             const folderPath = path.join(musicPath, exactFolder);
-            const files = fs.readdirSync(folderPath).filter(f => ['.mp3', '.wav', '.ogg', '.lnk'].includes(path.extname(f).toLowerCase()));
+            const files = fs.readdirSync(folderPath).filter(f => ['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(path.extname(f).toLowerCase()));
             // If second term provided, look for matching track within this folder
             if (term2) {
                 const match = files.find(f => path.parse(f).name.toLowerCase().includes(term2.toLowerCase()));
@@ -517,7 +517,7 @@ class CommandHandler {
         const partialFolder = subDirs.find(d => d.toLowerCase().includes(term1.toLowerCase()));
         if (partialFolder) {
             const folderPath = path.join(musicPath, partialFolder);
-            const files = fs.readdirSync(folderPath).filter(f => ['.mp3', '.wav', '.ogg', '.lnk'].includes(path.extname(f).toLowerCase()));
+            const files = fs.readdirSync(folderPath).filter(f => ['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(path.extname(f).toLowerCase()));
             if (term2) {
                 const match = files.find(f => path.parse(f).name.toLowerCase().includes(term2.toLowerCase()));
                 if (match) return path.join(folderPath, match);
@@ -526,7 +526,7 @@ class CommandHandler {
         }
 
         // 3. Check for Exact Root File Match (files sitting in the base music folder)
-        const rootFiles = fs.readdirSync(musicPath).filter(f => ['.mp3', '.wav', '.ogg', '.lnk'].includes(path.extname(f).toLowerCase()));
+        const rootFiles = fs.readdirSync(musicPath).filter(f => ['.mp3', '.wav', '.ogg', '.m4a', '.lnk'].includes(path.extname(f).toLowerCase()));
         const exactRoot = rootFiles.find(f => path.parse(f).name.toLowerCase() === term1.toLowerCase());
         if (exactRoot) return path.join(musicPath, exactRoot);
 
